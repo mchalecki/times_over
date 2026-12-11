@@ -1,6 +1,10 @@
 .git
 .gitignore
 .env
+.env.*
+secrets
+*oauth*.json
+client_secret*.json
 docs
 README.md
 AGENTS.md

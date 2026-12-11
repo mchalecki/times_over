@@ -12,8 +12,14 @@ from times_over.models import (
     RoomSnapshot,
     SetPhaseRequest,
     UpdateSettingsRequest,
+    UserProfile,
 )
-from times_over.routes.deps import AppContainer, get_container, require_room_member
+from times_over.routes.deps import (
+    AppContainer,
+    get_container,
+    get_optional_user,
+    require_room_member,
+)
 
 router = APIRouter(prefix="/api", tags=["rooms"])
 
@@ -28,9 +34,14 @@ async def health(container: AppContainer = Depends(get_container)) -> dict[str, 
 @router.post("/rooms", response_model=AuthSessionResponse, response_model_by_alias=True)
 async def create_room(
     body: CreateRoomRequest,
+    user: UserProfile | None = Depends(get_optional_user),
     container: AppContainer = Depends(get_container),
 ) -> AuthSessionResponse:
-    return container.room_service.create_room(body.display_name, body.settings)
+    return container.room_service.create_room(
+        body.display_name,
+        body.settings,
+        user_id=user.id if user else None,
+    )
 
 
 @router.get("/rooms/{code}/public", response_model=PublicRoomInfo, response_model_by_alias=True)
@@ -45,9 +56,14 @@ async def get_public_room(
 async def join_room(
     code: str,
     body: JoinRoomRequest,
+    user: UserProfile | None = Depends(get_optional_user),
     container: AppContainer = Depends(get_container),
 ) -> AuthSessionResponse:
-    session = container.room_service.join_room(code, body.display_name)
+    session = container.room_service.join_room(
+        code,
+        body.display_name,
+        user_id=user.id if user else None,
+    )
     await container.realtime_service.broadcast_room(session.snapshot.room_id)
     return session
 

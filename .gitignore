@@ -12,8 +12,13 @@ backend/*.egg-info/
 .ruff_cache/
 *.tsbuildinfo
 
-# Local SQLite databases & env files
+# Local SQLite databases, env files & OAuth secrets
 .env
+.env.*
+!.env.example
+secrets/
+*oauth*.json
+client_secret*.json
 *.db
 *.db-wal
 *.db-shm
@@ -24,3 +29,7 @@ backend/data/
 .vscode/
 .idea/
 .agents/
+.playwright/
+.playwright-cli/
+# Playwright CLI output (may contain credentials)
+.playwright-cli/

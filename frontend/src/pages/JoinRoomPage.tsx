@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiError, api } from '../api/client';
 import { getPreferredDisplayName, saveRoomSession } from '../api/storage';
+import { useAuth } from '../auth/AuthContext';
 import { useI18n } from '../i18n/I18nContext';
 import type { PublicRoomInfo, StoredPlayerSession } from '../types/api';
 
@@ -12,11 +13,18 @@ interface JoinRoomPageProps {
 
 export function JoinRoomPage({ code, onJoined }: JoinRoomPageProps) {
   const { t } = useI18n();
+  const { user } = useAuth();
   const [info, setInfo] = useState<PublicRoomInfo | null>(null);
   const [notFound, setNotFound] = useState(false);
-  const [displayName, setDisplayName] = useState(() => getPreferredDisplayName());
+  const [displayName, setDisplayName] = useState(() => user?.displayName || getPreferredDisplayName());
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (user?.displayName && !displayName.trim()) {
+      setDisplayName(user.displayName);
+    }
+  }, [user, displayName]);
 
   useEffect(() => {
     let active = true;

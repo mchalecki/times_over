@@ -24,6 +24,23 @@ Jeśli wolisz build pack **Dockerfile**:
    - `STATIC_DIR=/app/static`
    - `PORT=8080`
 
+## Konfiguracja opcjonalnego logowania Google OAuth na Coolify
+
+Nie wrzucaj pliku `secrets/timesover-prod-oauth.json` do repozytorium ani obrazu Dockera — w panelu Coolify ustaw sekrety jako **Environment Variables** (zakładka *Environment Variables* aplikacji):
+
+| Zmienna | Przykład / wartość |
+| --- | --- |
+| `ADMIN_EMAILS` | `alcaster0@gmail.com` |
+| `GOOGLE_CLIENT_ID` | `...apps.googleusercontent.com` (z pliku JSON) |
+| `GOOGLE_CLIENT_SECRET` | `GOCSPX-...` (z pliku JSON) |
+| `GOOGLE_REDIRECT_URI` | `https://timesover.chalecki.pl/auth/google/callback` |
+
+W Google Cloud Console w jednym kliencie Web OAuth możesz mieć jednocześnie:
+- **Authorised JavaScript origins**: `https://timesover.chalecki.pl` (oraz opcjonalnie `http://localhost:5173` do testów lokalnych),
+- **Authorised redirect URIs**: `https://timesover.chalecki.pl/auth/google/callback` (oraz opcjonalnie `http://localhost:5173/auth/google/callback`).
+
+Lokalnie możesz też wskazać niecommitowany plik JSON: `GOOGLE_OAUTH_CLIENT_FILE=../secrets/timesover-prod-oauth.json` (katalog `secrets/` i wzorzec `*oauth*.json` są w `.gitignore` oraz `.dockerignore`).
+
 ## Ważne uwagi operacyjne
 
 - **Zawsze 1 replika i `--workers 1`**: kontener domyślnie uruchamia `uvicorn --workers 1`, ponieważ hub SSE oraz timery tur są trzymane w pamięci procesu, a SQLite WAL działa najbezpieczniej w jednym procesie.

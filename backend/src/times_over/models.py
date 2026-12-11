@@ -115,6 +115,8 @@ class PlayerSummary(CamelModel):
     is_host: bool
     team_id: str | None = None
     entry_count: int = 0
+    user_id: str | None = None
+    user_role: str | None = None
 
 
 class TeamSummary(CamelModel):
@@ -292,3 +294,67 @@ class RoomStats(CamelModel):
     fastest_guesses: list[FastestGuessStat]
     round_stats: list[RoundStat]
     presenter_stats: list[PresenterStat]
+
+
+# --- Persistent Users, Roles & Auth Models ---
+
+
+class RoleInfo(CamelModel):
+    slug: str
+    name: str
+    description: str
+    sort_order: int = 100
+
+
+class UserProfile(CamelModel):
+    id: str
+    email: str
+    display_name: str
+    avatar_url: str | None = None
+    role: str
+    is_primary_admin: bool = False
+    created_at: int
+    last_login_at: int | None = None
+
+
+class AuthStatusResponse(CamelModel):
+    google_oauth_enabled: bool
+    dev_auth_enabled: bool = False
+    user: UserProfile | None = None
+
+
+class UpdateProfileRequest(CamelModel):
+    display_name: str = Field(min_length=1, max_length=40)
+
+
+class DevLoginRequest(CamelModel):
+    email: str = Field(min_length=3, max_length=120)
+    display_name: str | None = Field(default=None, max_length=40)
+
+
+class AdminUserItem(CamelModel):
+    id: str
+    email: str
+    display_name: str
+    avatar_url: str | None = None
+    role: str
+    is_primary_admin: bool
+    has_logged_in: bool
+    rooms_created_count: int = 0
+    created_at: int
+    last_login_at: int | None = None
+
+
+class AdminUsersResponse(CamelModel):
+    roles: list[RoleInfo]
+    users: list[AdminUserItem]
+
+
+class UpdateUserRoleRequest(CamelModel):
+    role: str = Field(min_length=1, max_length=40)
+
+
+class PreassignUserRequest(CamelModel):
+    email: str = Field(min_length=3, max_length=120)
+    display_name: str | None = Field(default=None, max_length=40)
+    role: str = Field(default="super_user", min_length=1, max_length=40)

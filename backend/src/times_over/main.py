@@ -9,11 +9,14 @@ from fastapi.staticfiles import StaticFiles
 from times_over.config import AppConfig
 from times_over.db import Database
 from times_over.errors import AppError
+from times_over.routes import admin as admin_routes
+from times_over.routes import auth as auth_routes
 from times_over.routes import entries as entries_routes
 from times_over.routes import game as game_routes
 from times_over.routes import rooms as rooms_routes
 from times_over.routes import stats as stats_routes
 from times_over.routes.deps import AppContainer
+from times_over.services.auth_service import AuthService, GoogleExchangeFn
 from times_over.services.entry_service import EntryService
 from times_over.services.game_service import GameService
 from times_over.services.realtime_service import RealtimeService
@@ -21,7 +24,11 @@ from times_over.services.room_service import RoomService
 from times_over.services.stats_service import StatsService
 
 
-def create_app(config: AppConfig | None = None) -> FastAPI:
+def create_app(
+    config: AppConfig | None = None,
+    *,
+    google_exchange_fn: GoogleExchangeFn | None = None,
+) -> FastAPI:
     cfg = config or AppConfig()
 
     @asynccontextmanager
@@ -37,6 +44,7 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     app = FastAPI(title="Time's Over API", version="2.0.0", lifespan=lifespan)
 
     db = Database(cfg.database_path)
+    auth_service = AuthService(db, cfg, google_exchange_fn=google_exchange_fn)
     room_service = RoomService(db, host_stale_ms=cfg.host_stale_seconds * 1000)
     entry_service = EntryService(db)
     game_service = GameService(db, room_service)
@@ -46,6 +54,7 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     app.state.container = AppContainer(
         config=cfg,
         db=db,
+        auth_service=auth_service,
         room_service=room_service,
         entry_service=entry_service,
         game_service=game_service,
@@ -69,6 +78,8 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
             content={"code": exc.code, "message": exc.message},
         )
 
+    app.include_router(auth_routes.router)
+    app.include_router(admin_routes.router)
     app.include_router(rooms_routes.router)
     app.include_router(entries_routes.router)
     app.include_router(game_routes.router)
@@ -91,10 +102,15 @@ def _mount_spa(app: FastAPI, static_dir: Path) -> None:
 
     @app.get("/{full_path:path}", include_in_schema=False)
     async def serve_spa(full_path: str):
-        if full_path.startswith("api/") or full_path == "api":
+        if (
+            full_path.startswith("api/")
+            or full_path == "api"
+            or full_path.startswith("auth/")
+            or full_path == "auth"
+        ):
             return JSONResponse(
                 status_code=404,
-                content={"code": "NOT_FOUND", "message": "API endpoint not found."},
+                content={"code": "NOT_FOUND", "message": "Endpoint not found."},
             )
         candidate = (static_dir / full_path).resolve()
         if full_path and candidate.is_file() and resolved_root in candidate.parents:

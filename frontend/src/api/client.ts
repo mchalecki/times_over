@@ -1,9 +1,12 @@
 import type {
+  AdminUsersResponse,
   AuthSessionResponse,
+  AuthStatusResponse,
   GameSettings,
   PublicRoomInfo,
   RoomSnapshot,
   RoomStats,
+  UserProfile,
 } from '../types/api';
 
 export class ApiError extends Error {
@@ -30,7 +33,7 @@ async function request<T>(
     headers.set('X-Player-Token', playerToken);
   }
 
-  const res = await fetch(path, { ...options, headers });
+  const res = await fetch(path, { credentials: 'same-origin', ...options, headers });
   if (!res.ok) {
     let code = 'HTTP_ERROR';
     let message = `HTTP ${res.status}`;
@@ -243,5 +246,49 @@ export const api = {
 
   getStats(code: string, token: string): Promise<RoomStats> {
     return request(`/api/rooms/${encodeURIComponent(code)}/stats`, {}, token);
+  },
+
+  getAuthMe(): Promise<AuthStatusResponse> {
+    return request('/api/auth/me');
+  },
+
+  updateProfile(displayName: string): Promise<UserProfile> {
+    return request('/api/auth/me', {
+      method: 'PATCH',
+      body: JSON.stringify({ displayName }),
+    });
+  },
+
+  logout(): Promise<{ ok: boolean }> {
+    return request('/api/auth/logout', { method: 'POST' });
+  },
+
+  devLogin(email: string, displayName?: string): Promise<UserProfile> {
+    return request('/api/auth/dev-login', {
+      method: 'POST',
+      body: JSON.stringify({ email, displayName }),
+    });
+  },
+
+  getAdminUsers(): Promise<AdminUsersResponse> {
+    return request('/api/admin/users');
+  },
+
+  updateUserRole(userId: string, role: string): Promise<AdminUsersResponse> {
+    return request(`/api/admin/users/${encodeURIComponent(userId)}/role`, {
+      method: 'PATCH',
+      body: JSON.stringify({ role }),
+    });
+  },
+
+  preassignUser(
+    email: string,
+    role: string,
+    displayName?: string,
+  ): Promise<AdminUsersResponse> {
+    return request('/api/admin/users/preassign', {
+      method: 'POST',
+      body: JSON.stringify({ email, role, displayName: displayName || undefined }),
+    });
   },
 };

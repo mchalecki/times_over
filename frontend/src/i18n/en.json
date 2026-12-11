@@ -190,5 +190,46 @@
     "recapHeader": "⏳ Time’s Over (#{{code}})",
     "downloadJson": "Download JSON data",
     "playAgain": "Create brand-new room"
+  },
+  "auth": {
+    "sectionTitle": "Account (optional)",
+    "optionalHint": "Signing in is never required to play. Google sign-in saves your persistent nickname and assigned role.",
+    "signInGoogle": "Sign in with Google",
+    "signInOptional": "Sign in with Google (optional)",
+    "signOut": "Sign out",
+    "signedInAs": "Signed in as {{name}}",
+    "persistentNick": "Your persistent nickname",
+    "saveNick": "Save nickname",
+    "nickSaved": "Nickname saved!",
+    "adminPanel": "Admin panel",
+    "authCancelled": "Google sign-in was cancelled.",
+    "authFailed": "Google sign-in failed. Please try again.",
+    "devLoginTitle": "Local dev sign-in",
+    "devLoginSubmit": "Sign in locally",
+    "role": {
+      "user": "Standard user",
+      "super_user": "Super user",
+      "admin": "Admin"
+    }
+  },
+  "admin": {
+    "title": "Admin panel",
+    "subtitle": "Manage persistent users and roles.",
+    "loginPrompt": "Sign in with an administrator account to manage roles.",
+    "forbidden": "This account does not have administrator permissions.",
+    "preassignTitle": "Pre-assign role by email",
+    "preassignHint": "You can assign a role before a user signs in with Google for the first time.",
+    "emailLabel": "Email address (Google)",
+    "emailPlaceholder": "friend@gmail.com",
+    "nickOptional": "Default nickname (optional)",
+    "roleLabel": "Role",
+    "preassignSubmit": "Save role",
+    "preassignSuccess": "Role saved for {{email}}.",
+    "usersTitle": "Users ({{count}})",
+    "emptyUsers": "No persistent users yet.",
+    "primaryAdminBadge": "Primary admin",
+    "pendingFirstLogin": "Awaiting first sign-in",
+    "roomsCount": "Rooms created: {{count}}",
+    "roleUpdated": "Role updated."
   }
 }

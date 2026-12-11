@@ -56,6 +56,20 @@ Wszystkie payloady JSON używają konwencji **`camelCase`** (serializacja Pydant
 | --- | --- | --- | --- |
 | `GET` | `/api/rooms/{code}/stats` | członek | Zwraca `RoomStats` (dostępne po wejściu w fazę `FINISHED`; wcześniej `409 GAME_NOT_FINISHED`) |
 
+### Opcjonalne konta, Google OAuth SSO i Panel Admina
+
+| Metoda | Ścieżka | Autoryzacja | Opis |
+| --- | --- | --- | --- |
+| `GET` | `/auth/google/login` | brak | Rozpoczyna logowanie Google OAuth 2.0 + PKCE (opcjonalne `?next=/...`) |
+| `GET` | `/auth/google/callback` | brak | Obsługuje callback Google OAuth, tworzy/aktualizuje `users`, ustawia `HttpOnly` cookie sesyjne |
+| `GET` | `/api/auth/me` | opcjonalna | Zwraca status Google OAuth oraz zalogowanego użytkownika (lub `user: null` dla gościa) |
+| `PATCH` | `/api/auth/me` | zalogowany | Zmienia stały `displayName` użytkownika |
+| `POST` | `/api/auth/logout` | brak | Unieważnia sesję w `user_sessions` i usuwa cookie |
+| `GET` | `/api/admin/roles` | admin | Lista zdefiniowanych ról z tabeli `roles` |
+| `GET` | `/api/admin/users` | admin | Lista wszystkich użytkowników + katalog ról |
+| `PATCH` | `/api/admin/users/{userId}/role` | admin | Zmienia rolę użytkownika (z blokadą degradacji głównego admina) |
+| `POST` | `/api/admin/users/preassign` | admin | Nadaje rolę z wyprzedzeniem po adresie e-mail przed pierwszym logowaniem Google |
+
 ## Strumień SSE i Anti-Spoiler
 
 - Nagłówki odpowiedzi: `Content-Type: text/event-stream`, `Cache-Control: no-cache`, `Connection: keep-alive`, `X-Accel-Buffering: no`.

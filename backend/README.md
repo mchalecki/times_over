@@ -42,6 +42,12 @@ uv run pytest -v
 | `STATIC_DIR` | *(puste)* | Ścieżka do zbudowanego `frontend/dist` (włącza serwowanie SPA) |
 | `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Lista dozwolonych originów CORS (puste w trybie single-origin) |
 | `SSE_HEARTBEAT_SECONDS` | `15` | Interwał pustych ramek keep-alive dla połączeń SSE |
+| `ADMIN_EMAILS` | `alcaster0@gmail.com` | Lista głównych adresów admina (oddzielona przecinkami) |
+| `GOOGLE_CLIENT_ID` | *(puste)* | Google OAuth Web Client ID (zalecane na Coolify) |
+| `GOOGLE_CLIENT_SECRET` | *(puste)* | Google OAuth Web Client Secret |
+| `GOOGLE_REDIRECT_URI` | *(dynamiczny)* | Np. `https://timesover.chalecki.pl/auth/google/callback` |
+| `GOOGLE_OAUTH_CLIENT_FILE` | *(puste)* | Alternatywna ścieżka do lokalnego JSON-a z Google Cloud (np. `../secrets/timesover-prod-oauth.json`) |
+| `DEV_AUTH_ENABLED` | `false` | Tylko do lokalnych testów bez Google (nigdy nie włączać na produkcji!) |
 
 ## Struktura modułów
 

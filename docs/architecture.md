@@ -58,6 +58,7 @@ erDiagram
 6. **`turn_events`**: serce stanu gry i analityki — każde pojawienie się hasła w turze (`initial_outcome`, `final_outcome`, `was_corrected`, `shown_at`, `resolved_at`, `duration_ms`).
 7. **`turn_corrections`**: pełna historia korekt human-in-the-loop (`previous_outcome`, `new_outcome`, `changed_by_player_id`, `created_at`).
 8. **`schema_migrations`**: wersje zastosowanych plików SQL z `backend/src/times_over/migrations/`.
+9. **`roles`, `users`, `user_sessions`, `oauth_states`** *(migracja `003`)*: opcjonalni stali użytkownicy logujący się przez Google OAuth 2.0 + PKCE, rozszerzalna tabela ról (`user`, `super_user`, `admin`), sesje `HttpOnly` oraz opcjonalne powiązania `players.user_id` i `rooms.owner_user_id`.
 
 ## Niezmiennik spójności (Event-Sourced State)
 

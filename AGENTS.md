@@ -14,7 +14,7 @@ W produkcji (`Dockerfile` / `docker-compose.yml`) działa **jeden kontener** z j
 ## Niezmienniki domenowe (NIE łamać!)
 
 1. **Brak sztywnych zasad rund we frontendzie**: nie wpisuj w UI sztywnych opisów typu „Runda 2 = jedno słowo” czy „Runda 3 = kalambury”. Rundy są neutralne (`Runda {{number}}`), bo zasady przy stole są elastyczne.
-2. **Brak kont i logowania**: gracz podaje tylko nick (`displayName`) i otrzymuje token zapisywany w `localStorage` per kod pokoju (`X-Player-Token`).
+2. **Logowanie zawsze opcjonalne**: gracz bez konta nadal podaje tylko nick (`displayName`) i otrzymuje token pokoju w `localStorage` (`X-Player-Token`). Opcjonalne konta stałe (`users` + Google OAuth SSO + tabela `roles`) nigdy nie mogą blokować anonimowego tworzenia ani dołączania do gry. Sekrety OAuth (`secrets/`, `*oauth*.json`) nigdy nie trafiają do Gita ani Dockera.
 3. **Anti-spoiler po stronie backendu**:
    - W fazie `LOBBY` snapshot zwraca `myEntries` wyłącznie autora — nigdy treści haseł innych graczy.
    - Podczas aktywnej tury (`TurnStatus.ACTIVE`) pole `activeTurn.currentEntry` jest wypełniane **wyłącznie** dla `presenter_player_id`; wszyscy pozostali gracze (w tym host, dopóki nie kliknie `TAKEOVER`) otrzymują `currentEntry: null`.

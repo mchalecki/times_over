@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ApiError, api } from '../api/client';
 import {
   getLastRoomCode,
@@ -7,6 +7,7 @@ import {
   getPreferredDisplayName,
   saveRoomSession,
 } from '../api/storage';
+import { useAuth } from '../auth/AuthContext';
 import { BrandHeader } from '../components/BrandHeader';
 import { useI18n } from '../i18n/I18nContext';
 
@@ -14,14 +15,30 @@ type HomeMode = 'menu' | 'create' | 'join';
 
 export function HomePage() {
   const { t } = useI18n();
+  const { user, googleOauthEnabled, logout } = useAuth();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [mode, setMode] = useState<HomeMode>('menu');
   const [displayName, setDisplayName] = useState(() => getPreferredDisplayName());
   const [roomCode, setRoomCode] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const authError = searchParams.get('authError');
   const lastRoomCode = getLastRoomCode();
+
+  // Pre-fill persistent display name when signed in
+  useEffect(() => {
+    if (user?.displayName && !displayName.trim()) {
+      setDisplayName(user.displayName);
+    }
+  }, [user, displayName]);
+
+  const roleLabel = (slug: string) => {
+    const key = `auth.role.${slug}`;
+    const translated = t(key);
+    return translated === key ? slug : translated;
+  };
 
   const handleCreate = async (e: FormEvent) => {
     e.preventDefault();
@@ -88,6 +105,20 @@ export function HomePage() {
       <main className="hero">
         {mode === 'menu' ? (
           <>
+            {authError ? (
+              <div className="status-banner" role="alert" style={{ marginTop: 12 }}>
+                {t(authError === 'cancelled' ? 'auth.authCancelled' : 'auth.authFailed')}{' '}
+                <button
+                  type="button"
+                  className="btn-small link"
+                  style={{ display: 'inline', padding: '0 6px', minHeight: 'auto' }}
+                  onClick={() => setSearchParams({})}
+                >
+                  ×
+                </button>
+              </div>
+            ) : null}
+
             <div className="stack" aria-hidden="true">
               <div className="sheet back" />
               <div className="sheet mid" />
@@ -110,6 +141,7 @@ export function HomePage() {
               className="primary"
               onClick={() => {
                 setError(null);
+                if (user?.displayName) setDisplayName(user.displayName);
                 setMode('create');
               }}
             >
@@ -119,6 +151,7 @@ export function HomePage() {
               type="button"
               onClick={() => {
                 setError(null);
+                if (user?.displayName) setDisplayName(user.displayName);
                 setMode('join');
               }}
             >
@@ -127,6 +160,37 @@ export function HomePage() {
             <Link className="action link" to="/settings">
               {t('settings.title')}
             </Link>
+
+            {user ? (
+              <div className="account-pill">
+                <div>
+                  <div>{t('auth.signedInAs', { name: user.displayName })}</div>
+                  <span className={`role-badge role-${user.role}`}>{roleLabel(user.role)}</span>
+                </div>
+                <div className="row-actions">
+                  {user.role === 'admin' ? (
+                    <Link className="action btn-small alt" to="/admin">
+                      {t('auth.adminPanel')}
+                    </Link>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="btn-small"
+                    onClick={() => void logout()}
+                  >
+                    {t('auth.signOut')}
+                  </button>
+                </div>
+              </div>
+            ) : googleOauthEnabled ? (
+              <a
+                className="action link"
+                href="/auth/google/login?next=/"
+                style={{ marginTop: 4, fontSize: 15 }}
+              >
+                {t('auth.signInOptional')}
+              </a>
+            ) : null}
           </>
         ) : null}
 

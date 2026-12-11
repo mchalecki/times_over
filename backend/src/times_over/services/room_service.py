@@ -49,7 +49,11 @@ class RoomService:
         self.host_stale_ms = host_stale_ms
 
     def create_room(
-        self, display_name: str, settings: GameSettings | None = None
+        self,
+        display_name: str,
+        settings: GameSettings | None = None,
+        *,
+        user_id: str | None = None,
     ) -> AuthSessionResponse:
         clean_name = display_name.strip()
         if not clean_name:
@@ -67,15 +71,16 @@ class RoomService:
             conn.execute(
                 """
                 INSERT INTO rooms (
-                    id, code, phase, host_player_id, settings_json,
+                    id, code, phase, host_player_id, owner_user_id, settings_json,
                     current_round, active_team_index, active_turn_id, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, 1, 0, NULL, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, 1, 0, NULL, ?, ?)
                 """,
                 (
                     room_id,
                     code,
                     RoomPhase.LOBBY.value,
                     player_id,
+                    user_id,
                     resolved_settings.model_dump_json(by_alias=True),
                     ts,
                     ts,
@@ -84,11 +89,11 @@ class RoomService:
             conn.execute(
                 """
                 INSERT INTO players (
-                    id, room_id, display_name, token_hash, team_id,
+                    id, room_id, display_name, token_hash, team_id, user_id,
                     is_host, created_at, last_seen_at
-                ) VALUES (?, ?, ?, ?, NULL, 1, ?, ?)
+                ) VALUES (?, ?, ?, ?, NULL, ?, 1, ?, ?)
                 """,
-                (player_id, room_id, clean_name, token_digest, ts, ts),
+                (player_id, room_id, clean_name, token_digest, user_id, ts, ts),
             )
 
         snapshot = self.build_snapshot(room_id, player_id)
@@ -134,7 +139,9 @@ class RoomService:
             entry_count=entry_count,
         )
 
-    def join_room(self, code: str, display_name: str) -> AuthSessionResponse:
+    def join_room(
+        self, code: str, display_name: str, *, user_id: str | None = None
+    ) -> AuthSessionResponse:
         clean_name = display_name.strip()
         if not clean_name:
             raise AppError(400, "INVALID_NAME", "Display name cannot be empty.")
@@ -153,11 +160,11 @@ class RoomService:
             conn.execute(
                 """
                 INSERT INTO players (
-                    id, room_id, display_name, token_hash, team_id,
+                    id, room_id, display_name, token_hash, team_id, user_id,
                     is_host, created_at, last_seen_at
-                ) VALUES (?, ?, ?, ?, NULL, 0, ?, ?)
+                ) VALUES (?, ?, ?, ?, NULL, ?, 0, ?, ?)
                 """,
-                (player_id, room_id, clean_name, token_digest, ts, ts),
+                (player_id, room_id, clean_name, token_digest, user_id, ts, ts),
             )
             conn.execute("UPDATE rooms SET updated_at = ? WHERE id = ?", (ts, room_id))
 
@@ -350,12 +357,20 @@ class RoomService:
             conn.execute(
                 """
                 INSERT INTO rooms (
-                    id, code, phase, host_player_id, settings_json,
+                    id, code, phase, host_player_id, owner_user_id, settings_json,
                     current_round, active_team_index, active_turn_id,
                     parent_room_id, rematch_room_code, created_at, updated_at
-                ) VALUES (?, ?, 'LOBBY', NULL, ?, 1, 0, NULL, ?, NULL, ?, ?)
+                ) VALUES (?, ?, 'LOBBY', NULL, ?, ?, 1, 0, NULL, ?, NULL, ?, ?)
                 """,
-                (new_room_id, new_code, old_room["settings_json"], room_id, ts, ts),
+                (
+                    new_room_id,
+                    new_code,
+                    old_room["owner_user_id"],
+                    old_room["settings_json"],
+                    room_id,
+                    ts,
+                    ts,
+                ),
             )
 
             # Clone draft teams so team names and assignments carry over as defaults
@@ -385,9 +400,9 @@ class RoomService:
                 conn.execute(
                     """
                     INSERT INTO players (
-                        id, room_id, display_name, token_hash, team_id,
+                        id, room_id, display_name, token_hash, team_id, user_id,
                         is_host, created_at, last_seen_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         new_pid,
@@ -395,6 +410,7 @@ class RoomService:
                         p["display_name"],
                         p["token_hash"],
                         mapped_team,
+                        p["user_id"],
                         p["is_host"],
                         ts,
                         ts,
@@ -427,9 +443,11 @@ class RoomService:
 
             player_rows = conn.execute(
                 """
-                SELECT p.id, p.display_name, p.is_host, p.team_id, p.last_seen_at,
+                SELECT p.id, p.display_name, p.is_host, p.team_id, p.user_id, p.last_seen_at,
+                       u.role AS user_role,
                        COALESCE(e.cnt, 0) AS entry_count
                 FROM players p
+                LEFT JOIN users u ON u.id = p.user_id
                 LEFT JOIN (
                     SELECT author_player_id, COUNT(*) AS cnt
                     FROM entries
@@ -453,6 +471,8 @@ class RoomService:
                     is_host=bool(row["is_host"]),
                     team_id=row["team_id"],
                     entry_count=row["entry_count"],
+                    user_id=row["user_id"],
+                    user_role=row["user_role"],
                 )
                 players.append(summary)
                 players_by_id[summary.id] = summary

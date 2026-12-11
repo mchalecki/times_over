@@ -190,5 +190,46 @@
     "recapHeader": "⏳ Time’s Over (#{{code}})",
     "downloadJson": "Pobierz dane JSON",
     "playAgain": "Utwórz zupełnie nowy pokój"
+  },
+  "auth": {
+    "sectionTitle": "Konto (opcjonalne)",
+    "optionalHint": "Logowanie nie jest wymagane do gry. Zalogowanie przez Google zapamiętuje Twój stały nick oraz przypisaną rolę.",
+    "signInGoogle": "Zaloguj przez Google",
+    "signInOptional": "Zaloguj przez Google (opcjonalnie)",
+    "signOut": "Wyloguj",
+    "signedInAs": "Zalogowano jako {{name}}",
+    "persistentNick": "Twój stały nick",
+    "saveNick": "Zapisz nick",
+    "nickSaved": "Zapisano stały nick!",
+    "adminPanel": "Panel administratora",
+    "authCancelled": "Logowanie przez Google zostało anulowane.",
+    "authFailed": "Nie udało się zalogować przez Google. Spróbuj ponownie.",
+    "devLoginTitle": "Logowanie lokalne (DEV)",
+    "devLoginSubmit": "Zaloguj lokalnie",
+    "role": {
+      "user": "Zwykły użytkownik",
+      "super_user": "Super użytkownik",
+      "admin": "Administrator"
+    }
+  },
+  "admin": {
+    "title": "Panel administratora",
+    "subtitle": "Zarządzanie stałymi użytkownikami i rolami.",
+    "loginPrompt": "Zaloguj się kontem administratora, aby zarządzać rolami.",
+    "forbidden": "Brak uprawnień administratora dla tego konta.",
+    "preassignTitle": "Nadaj rolę po adresie e-mail",
+    "preassignHint": "Możesz nadać rolę zanim użytkownik zaloguje się pierwszy raz przez Google.",
+    "emailLabel": "Adres e-mail (Google)",
+    "emailPlaceholder": "znajomy@gmail.com",
+    "nickOptional": "Domyślny nick (opcjonalnie)",
+    "roleLabel": "Rola",
+    "preassignSubmit": "Zapisz rolę",
+    "preassignSuccess": "Zapisano rolę dla {{email}}.",
+    "usersTitle": "Użytkownicy ({{count}})",
+    "emptyUsers": "Brak zapisanych użytkowników.",
+    "primaryAdminBadge": "Główny admin",
+    "pendingFirstLogin": "Oczekuje na 1. logowanie",
+    "roomsCount": "Utworzone pokoje: {{count}}",
+    "roleUpdated": "Zaktualizowano rolę."
   }
 }

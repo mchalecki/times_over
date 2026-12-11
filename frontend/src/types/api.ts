@@ -35,6 +35,8 @@ export interface PlayerSummary {
   isHost: boolean;
   teamId: string | null;
   entryCount: number;
+  userId?: string | null;
+  userRole?: string | null;
 }
 
 export interface TeamSummary {
@@ -217,4 +219,46 @@ export interface RoomStats {
   fastestGuesses: FastestGuessStat[];
   roundStats: RoundStat[];
   presenterStats: PresenterStat[];
+}
+
+export interface RoleInfo {
+  slug: string;
+  name: string;
+  description: string;
+  sortOrder: number;
+}
+
+export interface UserProfile {
+  id: string;
+  email: string;
+  displayName: string;
+  avatarUrl: string | null;
+  role: string;
+  isPrimaryAdmin: boolean;
+  createdAt: number;
+  lastLoginAt: number | null;
+}
+
+export interface AuthStatusResponse {
+  googleOauthEnabled: boolean;
+  devAuthEnabled: boolean;
+  user: UserProfile | null;
+}
+
+export interface AdminUserItem {
+  id: string;
+  email: string;
+  displayName: string;
+  avatarUrl: string | null;
+  role: string;
+  isPrimaryAdmin: boolean;
+  hasLoggedIn: boolean;
+  roomsCreatedCount: number;
+  createdAt: number;
+  lastLoginAt: number | null;
+}
+
+export interface AdminUsersResponse {
+  roles: RoleInfo[];
+  users: AdminUserItem[];
 }
