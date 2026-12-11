@@ -19,7 +19,10 @@ export function HomePage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [mode, setMode] = useState<HomeMode>('menu');
-  const [displayName, setDisplayName] = useState(() => getPreferredDisplayName());
+  const [displayName, setDisplayName] = useState(
+    () => user?.displayName || getPreferredDisplayName(),
+  );
+  const [hasEditedName, setHasEditedName] = useState(false);
   const [roomCode, setRoomCode] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -27,12 +30,12 @@ export function HomePage() {
   const authError = searchParams.get('authError');
   const lastRoomCode = getLastRoomCode();
 
-  // Pre-fill persistent display name when signed in
+  // Pre-fill persistent display name when signed in (unless user already typed a custom one)
   useEffect(() => {
-    if (user?.displayName && !displayName.trim()) {
+    if (user?.displayName && !hasEditedName) {
       setDisplayName(user.displayName);
     }
-  }, [user, displayName]);
+  }, [user, hasEditedName]);
 
   const roleLabel = (slug: string) => {
     const key = `auth.role.${slug}`;
@@ -205,7 +208,10 @@ export function HomePage() {
                 value={displayName}
                 maxLength={40}
                 placeholder={t('home.namePlaceholder')}
-                onChange={(e) => setDisplayName(e.target.value)}
+                onChange={(e) => {
+                  setHasEditedName(true);
+                  setDisplayName(e.target.value);
+                }}
                 autoFocus
               />
               {error ? (
@@ -247,7 +253,10 @@ export function HomePage() {
                 value={displayName}
                 maxLength={40}
                 placeholder={t('home.namePlaceholder')}
-                onChange={(e) => setDisplayName(e.target.value)}
+                onChange={(e) => {
+                  setHasEditedName(true);
+                  setDisplayName(e.target.value);
+                }}
               />
               {error ? (
                 <p className="error" role="alert">

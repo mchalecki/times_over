@@ -69,6 +69,9 @@ Wszystkie payloady JSON używają konwencji **`camelCase`** (serializacja Pydant
 | `GET` | `/api/admin/users` | admin | Lista wszystkich użytkowników + katalog ról |
 | `PATCH` | `/api/admin/users/{userId}/role` | admin | Zmienia rolę użytkownika (z blokadą degradacji głównego admina) |
 | `POST` | `/api/admin/users/preassign` | admin | Nadaje rolę z wyprzedzeniem po adresie e-mail przed pierwszym logowaniem Google |
+| `DELETE` | `/api/admin/users/{userId}` | admin | Usuwa błędnie pre-przypisanego użytkownika przed jego pierwszym logowaniem (`hasLoggedIn = false`) |
+| `POST` | `/api/admin/users/{userId}/revoke-sessions` | admin | Unieważnia wszystkie aktywne sesje (`user_sessions`) wskazanego użytkownika |
+| `GET` | `/api/admin/rooms` | admin | Bezspoilerowy podgląd ostatnich pokoi (`?limit=10`, domyślnie 10, maks. 50) + liczba aktywnych SSE |
 
 ## Strumień SSE i Anti-Spoiler
 
@@ -84,4 +87,4 @@ Błędy domenowe zwracają jednolity JSON `{"code": "...", "message": "..."}`, m
 - `401 AUTH_REQUIRED` / `INVALID_TOKEN`
 - `403 HOST_ONLY` / `NOT_PRESENTER` / `FORBIDDEN` / `ENTRY_NOT_REVEALED`
 - `404 ROOM_NOT_FOUND` / `ENTRY_NOT_FOUND` / `PLAYER_NOT_FOUND` / `NO_PREVIOUS_TURN`
-- `409 DUPLICATE_ENTRY` / `NEAR_DUPLICATE_ENTRY` / `INVALID_PHASE` / `TURN_ALREADY_ACTIVE` / `HOST_STILL_ACTIVE` / `GAME_NOT_FINISHED`
+- `409 DUPLICATE_ENTRY` / `NEAR_DUPLICATE_ENTRY` / `INVALID_PHASE` / `TURN_ALREADY_ACTIVE` / `HOST_STILL_ACTIVE` / `GAME_NOT_FINISHED` / `PRIMARY_ADMIN_LOCKED` / `USER_ALREADY_ACTIVE` / `CANNOT_REVOKE_OWN_SESSIONS`

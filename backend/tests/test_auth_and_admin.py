@@ -204,3 +204,99 @@ def test_oauth_config_loads_from_json_file(tmp_path: Path) -> None:
         start = client.get("/auth/google/login", follow_redirects=False)
         assert start.status_code == 302
         assert "file-client-id.apps.googleusercontent.com" in start.headers["location"]
+
+
+def test_admin_operational_controls_delete_preassigned_revoke_sessions_and_recent_rooms(
+    tmp_path: Path,
+) -> None:
+    db_path = str(tmp_path / "admin_ops.db")
+    fake_users = {
+        "code-admin": GoogleUserInfo(
+            sub="sub-admin-1",
+            email="alcaster0@gmail.com",
+            email_verified=True,
+            name="Alcaster",
+        ),
+        "code-player": GoogleUserInfo(
+            sub="sub-player-2",
+            email="bartek@example.com",
+            email_verified=True,
+            name="Bartek",
+        ),
+    }
+
+    with (
+        TestClient(_make_oauth_app(db_path, fake_users)) as admin_client,
+        TestClient(_make_oauth_app(db_path, fake_users)) as player_client,
+    ):
+        _login_with_fake_google(admin_client, "code-admin", next_path="/admin")
+        _login_with_fake_google(player_client, "code-player", next_path="/")
+
+        # Non-admin blocked from new operational endpoints
+        assert player_client.get("/api/admin/rooms").status_code == 403
+
+        # Admin pre-assigns a typo email and deletes it before first login
+        pre = admin_client.post(
+            "/api/admin/users/preassign",
+            json={"email": "typo-user@example.com", "role": "super_user"},
+        )
+        assert pre.status_code == 200
+        typo_user = next(u for u in pre.json()["users"] if u["email"] == "typo-user@example.com")
+        assert typo_user["hasLoggedIn"] is False
+        assert typo_user["activeSessionsCount"] == 0
+
+        deleted = admin_client.delete(f"/api/admin/users/{typo_user['id']}")
+        assert deleted.status_code == 200
+        assert all(u["id"] != typo_user["id"] for u in deleted.json()["users"])
+
+        # Cannot delete already logged-in user or primary admin
+        users_now = deleted.json()["users"]
+        bartek = next(u for u in users_now if u["email"] == "bartek@example.com")
+        admin_row = next(u for u in users_now if u["email"] == "alcaster0@gmail.com")
+        assert bartek["activeSessionsCount"] == 1
+
+        del_active = admin_client.delete(f"/api/admin/users/{bartek['id']}")
+        assert del_active.status_code == 409
+        assert del_active.json()["code"] == "USER_ALREADY_ACTIVE"
+
+        del_admin = admin_client.delete(f"/api/admin/users/{admin_row['id']}")
+        assert del_admin.status_code == 409
+        assert del_admin.json()["code"] == "PRIMARY_ADMIN_LOCKED"
+
+        # Revoke Bartek's sessions -> Bartek immediately loses his persistent session
+        assert player_client.get("/api/auth/me").json()["user"]["email"] == "bartek@example.com"
+        revoked = admin_client.post(f"/api/admin/users/{bartek['id']}/revoke-sessions")
+        assert revoked.status_code == 200
+        rev_data = revoked.json()
+        assert rev_data["revokedCount"] == 1
+        bartek_after = next(u for u in rev_data["users"] if u["id"] == bartek["id"])
+        assert bartek_after["activeSessionsCount"] == 0
+        assert player_client.get("/api/auth/me").json()["user"] is None
+
+        # Cannot revoke own sessions through admin endpoint
+        rev_self = admin_client.post(f"/api/admin/users/{admin_row['id']}/revoke-sessions")
+        assert rev_self.status_code == 409
+        assert rev_self.json()["code"] == "CANNOT_REVOKE_OWN_SESSIONS"
+
+        # Create two rooms (one owned by admin with secret entry, one anonymous)
+        r1 = admin_client.post("/api/rooms", json={"displayName": "Alcaster"}).json()
+        admin_client.post(
+            f"/api/rooms/{r1['roomCode']}/entries",
+            headers={"X-Player-Token": r1["playerToken"]},
+            json={"text": "Tajne Hasło Bez Spoilera"},
+        )
+        r2 = player_client.post("/api/rooms", json={"displayName": "Gość"}).json()
+
+        rooms_res = admin_client.get("/api/admin/rooms?limit=10")
+        assert rooms_res.status_code == 200
+        rooms_body = rooms_res.json()
+        assert rooms_body["totalRooms"] == 2
+        assert len(rooms_body["rooms"]) == 2
+        # Anti-spoiler check: secret entry text must never appear in admin room overview
+        assert "Tajne Hasło" not in json.dumps(rooms_body)
+        by_code = {r["code"]: r for r in rooms_body["rooms"]}
+        assert by_code[r1["roomCode"]]["entryCount"] == 1
+        assert by_code[r1["roomCode"]]["playerCount"] == 1
+        assert by_code[r1["roomCode"]]["ownerDisplayName"] == "Alcaster"
+        assert by_code[r2["roomCode"]]["ownerDisplayName"] is None
+        assert by_code[r2["roomCode"]]["entryCount"] == 0

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { HostTransferPanel } from '../components/HostTransferPanel';
 import { useI18n } from '../i18n/I18nContext';
 import type { RoomSnapshot } from '../types/api';
@@ -36,14 +37,33 @@ export function GamePage({
   const [soundOn, setSoundOn] = useState(() => getSoundEnabled());
   const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState('');
+  const [confirmStartOpen, setConfirmStartOpen] = useState(false);
 
   const expiredRefreshSentRef = useRef<string | null>(null);
   const lastTickedSecondRef = useRef<number | null>(null);
   const prevTurnStateRef = useRef<{ id: string; status: string } | null>(null);
 
   const activeTurn = snapshot.activeTurn;
-  const activeTeam =
-    snapshot.teams[snapshot.activeTeamIndex] ?? snapshot.teams[0] ?? { name: '' };
+  const activeTeam = snapshot.teams[snapshot.activeTeamIndex] ??
+    snapshot.teams[0] ?? { id: '', position: 0, name: '', playerIds: [] };
+  const hasAssignedPlayers = snapshot.teams.some((tm) => tm.playerIds.length > 0);
+  const isMyTeamsTurn =
+    hasAssignedPlayers &&
+    snapshot.me.teamId !== null &&
+    activeTeam.id !== '' &&
+    snapshot.me.teamId === activeTeam.id;
+  const isOpposingTeamMember =
+    hasAssignedPlayers &&
+    snapshot.me.teamId !== null &&
+    activeTeam.id !== '' &&
+    snapshot.me.teamId !== activeTeam.id;
+
+  // Close wrong-team confirmation dialog if another device already started the turn
+  useEffect(() => {
+    if (activeTurn) {
+      setConfirmStartOpen(false);
+    }
+  }, [activeTurn]);
 
   // Keep phone screen awake during active turns
   useWakeLock(activeTurn?.status === 'ACTIVE');
@@ -204,10 +224,23 @@ export function GamePage({
 
   // Mode 1: WAITING_FOR_READY
   if (!activeTurn) {
+    const onReadyClick = () => {
+      if (isOpposingTeamMember) {
+        setConfirmStartOpen(true);
+        return;
+      }
+      void handleStartTurn();
+    };
+
     return (
       <main className="poster">
         <section className="card ticket">
-          <div className="eyebrow">{t('game.round', { number: snapshot.currentRound })}</div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+            <div className="eyebrow">{t('game.round', { number: snapshot.currentRound })}</div>
+            {isMyTeamsTurn ? (
+              <span className="role-badge role-super_user">{t('game.yourTeamsTurn')}</span>
+            ) : null}
+          </div>
           <h1 className="team">{activeTeam.name}</h1>
           <div>{t('game.playing')}</div>
           <hr />
@@ -221,15 +254,12 @@ export function GamePage({
           className="muted"
           style={{ color: '#39241d', textAlign: 'center', margin: '14px 0 10px' }}
         >
-          {t('game.readyHint')}
+          {isOpposingTeamMember
+            ? t('game.opposingTeamHint', { team: activeTeam.name })
+            : t('game.readyHint')}
         </p>
 
-        <button
-          type="button"
-          className="primary"
-          disabled={busy}
-          onClick={() => void handleStartTurn()}
-        >
+        <button type="button" className="primary" disabled={busy} onClick={onReadyClick}>
           {t('game.ready')}
         </button>
 
@@ -240,6 +270,18 @@ export function GamePage({
         ) : null}
 
         <HostTransferPanel snapshot={snapshot} token={token} onSnapshot={onSnapshot} />
+
+        <ConfirmDialog
+          open={confirmStartOpen}
+          title={t('game.confirmWrongTeamStart', { team: activeTeam.name })}
+          cancelLabel={t('common.cancel')}
+          confirmLabel={t('game.confirmStartAccept')}
+          onCancel={() => setConfirmStartOpen(false)}
+          onConfirm={() => {
+            setConfirmStartOpen(false);
+            void handleStartTurn();
+          }}
+        />
       </main>
     );
   }

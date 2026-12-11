@@ -1,4 +1,6 @@
 import type {
+  AdminRevokeSessionsResponse,
+  AdminRoomsResponse,
   AdminUsersResponse,
   AuthSessionResponse,
   AuthStatusResponse,
@@ -290,5 +292,21 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ email, role, displayName: displayName || undefined }),
     });
+  },
+
+  deletePreassignedUser(userId: string): Promise<AdminUsersResponse> {
+    return request(`/api/admin/users/${encodeURIComponent(userId)}`, {
+      method: 'DELETE',
+    });
+  },
+
+  revokeUserSessions(userId: string): Promise<AdminRevokeSessionsResponse> {
+    return request(`/api/admin/users/${encodeURIComponent(userId)}/revoke-sessions`, {
+      method: 'POST',
+    });
+  },
+
+  getAdminRooms(limit = 10): Promise<AdminRoomsResponse> {
+    return request(`/api/admin/rooms?limit=${encodeURIComponent(String(limit))}`);
   },
 };

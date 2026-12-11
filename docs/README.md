@@ -15,3 +15,4 @@ Spis dokumentacji projektowej:
 - [ADR 004 — Server-Sent Events (SSE) z viewer-scoped snapshots (anti-spoiler)](decisions/004-sse-viewer-scoped-snapshots.md)
 - [ADR 005 — Natychmiastowy rewanż, zarządzanie hostem, fuzzy duplikaty i punkty rozszerzeń](decisions/005-rematch-fuzzy-duplicates-and-future-hooks.md)
 - [ADR 006 — Opcjonalni stali użytkownicy, Google OAuth SSO, główny admin i system ról](decisions/006-optional-users-google-oauth-roles.md)
+- [ADR 007 — Odroczenie rate limitingu oraz plan monitoringu (opcja na przyszłość)](decisions/007-deferred-rate-limiting-and-observability.md)

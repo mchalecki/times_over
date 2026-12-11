@@ -34,6 +34,12 @@ class RealtimeService:
         if not subs:
             self._subscribers.pop(room_id, None)
 
+    def count_room_subscribers(self, room_id: str) -> int:
+        return len(self._subscribers.get(room_id, ()))
+
+    def count_total_subscribers(self) -> int:
+        return sum(len(subs) for subs in self._subscribers.values())
+
     def notify_kicked(self, room_id: str, player_id: str) -> None:
         subs = list(self._subscribers.get(room_id, ()))
         for sub in subs:

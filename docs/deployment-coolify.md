@@ -46,6 +46,8 @@ Lokalnie możesz też wskazać niecommitowany plik JSON: `GOOGLE_OAUTH_CLIENT_FI
 - **Zawsze 1 replika i `--workers 1`**: kontener domyślnie uruchamia `uvicorn --workers 1`, ponieważ hub SSE oraz timery tur są trzymane w pamięci procesu, a SQLite WAL działa najbezpieczniej w jednym procesie.
 - **SSE przez Traefik / reverse proxy**: endpoint `/api/rooms/{code}/stream` zwraca `X-Accel-Buffering: no`, `Cache-Control: no-cache` oraz heartbeat co 15 s, dzięki czemu Traefik w Coolify nie buforuje i nie zrywa strumienia na żywo.
 - **Healthcheck**: kontener sprawdza co 30 s `GET http://127.0.0.1:8080/api/health` (weryfikuje zarówno FastAPI, jak i dostęp do SQLite).
+- **PWA (`manifest.webmanifest`)**: FastAPI serwuje `/manifest.webmanifest` z nagłówkiem `application/manifest+json` oraz ikony z `/icons/*`, dzięki czemu gracze na iOS i Androidzie mogą dodać aplikację do ekranu głównego w trybie `standalone`.
+- **Monitoring i rate limiting (przyszłość)**: świadomie odroczone w bieżącej wersji — zob. [ADR 007](decisions/007-deferred-rate-limiting-and-observability.md). Doraźny podgląd ostatnich pokoi i aktywnych połączeń SSE jest dostępny w panelu `/admin`.
 - **Backup bazy SQLite**: w wolumenie `/data` znajduje się plik `times-over.db`. Najbezpieczniejszy backup online można wykonać komendą SQLite z poziomu kontenera:
   ```bash
   python -c "import sqlite3; src=sqlite3.connect('/data/times-over.db'); dst=sqlite3.connect('/data/backup.db'); src.backup(dst); dst.close(); src.close()"

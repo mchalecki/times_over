@@ -1,18 +1,34 @@
+from __future__ import annotations
+
 import base64
 import hashlib
+import json
 import secrets
 import sqlite3
 import urllib.parse
 import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 import httpx
 
 from times_over.config import AppConfig, GoogleOAuthConfig
 from times_over.db import Database, now_ms
 from times_over.errors import AppError
-from times_over.models import AdminUserItem, AdminUsersResponse, RoleInfo, UserProfile
+from times_over.models import (
+    AdminRevokeSessionsResponse,
+    AdminRoomItem,
+    AdminRoomsResponse,
+    AdminUserItem,
+    AdminUsersResponse,
+    RoleInfo,
+    RoomPhase,
+    UserProfile,
+)
+
+if TYPE_CHECKING:
+    from times_over.services.realtime_service import RealtimeService
 
 GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
@@ -412,11 +428,13 @@ class AuthService:
     def list_admin_users(self, actor: UserProfile) -> AdminUsersResponse:
         self._require_admin(actor)
         roles = self.list_roles()
+        ts = now_ms()
         with self.db.read() as conn:
             rows = conn.execute(
                 """
                 SELECT u.*,
-                       COALESCE(rc.cnt, 0) AS rooms_created_count
+                       COALESCE(rc.cnt, 0) AS rooms_created_count,
+                       COALESCE(sc.cnt, 0) AS active_sessions_count
                 FROM users u
                 LEFT JOIN (
                     SELECT owner_user_id, COUNT(*) AS cnt
@@ -424,6 +442,12 @@ class AuthService:
                     WHERE owner_user_id IS NOT NULL
                     GROUP BY owner_user_id
                 ) rc ON rc.owner_user_id = u.id
+                LEFT JOIN (
+                    SELECT user_id, COUNT(*) AS cnt
+                    FROM user_sessions
+                    WHERE expires_at >= ?
+                    GROUP BY user_id
+                ) sc ON sc.user_id = u.id
                 ORDER BY
                     CASE u.role
                         WHEN 'admin' THEN 0
@@ -431,7 +455,8 @@ class AuthService:
                         ELSE 2
                     END,
                     COALESCE(u.last_login_at, u.created_at) DESC
-                """
+                """,
+                (ts,),
             ).fetchall()
 
         users = [
@@ -444,6 +469,7 @@ class AuthService:
                 is_primary_admin=self.is_primary_admin_email(r["email"]),
                 has_logged_in=r["last_login_at"] is not None,
                 rooms_created_count=r["rooms_created_count"],
+                active_sessions_count=r["active_sessions_count"],
                 created_at=r["created_at"],
                 last_login_at=r["last_login_at"],
             )
@@ -545,6 +571,144 @@ class AuthService:
                     (str(uuid.uuid4()), clean_email, name, effective_role, ts, ts),
                 )
         return self.list_admin_users(actor)
+
+    def delete_preassigned_user(
+        self, actor: UserProfile, target_user_id: str
+    ) -> AdminUsersResponse:
+        """Delete a pre-assigned user entry that has never signed in (e.g., email typo)."""
+        self._require_admin(actor)
+        with self.db.transaction() as conn:
+            target = conn.execute("SELECT * FROM users WHERE id = ?", (target_user_id,)).fetchone()
+            if target is None:
+                raise AppError(404, "USER_NOT_FOUND", "User not found.")
+            if self.is_primary_admin_email(target["email"]) or target["id"] == actor.id:
+                raise AppError(
+                    409,
+                    "PRIMARY_ADMIN_LOCKED",
+                    "Primary admin or your own account cannot be deleted.",
+                )
+            if target["last_login_at"] is not None or target["google_sub"] is not None:
+                raise AppError(
+                    409,
+                    "USER_ALREADY_ACTIVE",
+                    "Only pending pre-assigned users who have never logged in can be deleted.",
+                )
+            has_rooms = conn.execute(
+                "SELECT 1 FROM rooms WHERE owner_user_id = ? LIMIT 1", (target_user_id,)
+            ).fetchone()
+            has_players = conn.execute(
+                "SELECT 1 FROM players WHERE user_id = ? LIMIT 1", (target_user_id,)
+            ).fetchone()
+            if has_rooms is not None or has_players is not None:
+                raise AppError(
+                    409,
+                    "USER_HAS_ACTIVITY",
+                    "Users linked to rooms or players cannot be deleted.",
+                )
+            conn.execute("DELETE FROM users WHERE id = ?", (target_user_id,))
+        return self.list_admin_users(actor)
+
+    def revoke_user_sessions(
+        self, actor: UserProfile, target_user_id: str
+    ) -> AdminRevokeSessionsResponse:
+        """Invalidate all active persistent sessions for a target user."""
+        self._require_admin(actor)
+        with self.db.transaction() as conn:
+            target = conn.execute("SELECT id FROM users WHERE id = ?", (target_user_id,)).fetchone()
+            if target is None:
+                raise AppError(404, "USER_NOT_FOUND", "User not found.")
+            if target["id"] == actor.id:
+                raise AppError(
+                    409,
+                    "CANNOT_REVOKE_OWN_SESSIONS",
+                    "Use Sign out to end your own session.",
+                )
+            cur = conn.execute("DELETE FROM user_sessions WHERE user_id = ?", (target_user_id,))
+            revoked_count = int(cur.rowcount or 0)
+        users_resp = self.list_admin_users(actor)
+        return AdminRevokeSessionsResponse(
+            revoked_count=revoked_count,
+            roles=users_resp.roles,
+            users=users_resp.users,
+        )
+
+    def list_recent_rooms(
+        self,
+        actor: UserProfile,
+        *,
+        limit: int = 10,
+        realtime_service: RealtimeService | None = None,
+    ) -> AdminRoomsResponse:
+        """Return spoiler-free metadata for the most recently active rooms."""
+        self._require_admin(actor)
+        safe_limit = max(1, min(limit, 50))
+        with self.db.read() as conn:
+            total_row = conn.execute("SELECT COUNT(*) AS cnt FROM rooms").fetchone()
+            total_rooms = int(total_row["cnt"]) if total_row is not None else 0
+            rows = conn.execute(
+                """
+                SELECT r.id,
+                       r.code,
+                       r.phase,
+                       r.current_round,
+                       r.settings_json,
+                       r.created_at,
+                       r.updated_at,
+                       u.display_name AS owner_display_name,
+                       (SELECT COUNT(*) FROM players p WHERE p.room_id = r.id) AS player_count,
+                       (
+                           SELECT COUNT(*)
+                           FROM entries e
+                           WHERE e.room_id = r.id AND e.removed_as_duplicate = 0
+                       ) AS entry_count
+                FROM rooms r
+                LEFT JOIN users u ON u.id = r.owner_user_id
+                ORDER BY r.updated_at DESC
+                LIMIT ?
+                """,
+                (safe_limit,),
+            ).fetchall()
+
+        items: list[AdminRoomItem] = []
+        for r in rows:
+            total_rounds = 3
+            try:
+                settings_raw = json.loads(r["settings_json"])
+                if isinstance(settings_raw, dict):
+                    parsed = settings_raw.get("number_of_rounds") or settings_raw.get(
+                        "numberOfRounds"
+                    )
+                    if isinstance(parsed, int) and parsed >= 1:
+                        total_rounds = parsed
+            except Exception:
+                total_rounds = 3
+            items.append(
+                AdminRoomItem(
+                    code=r["code"],
+                    phase=RoomPhase(r["phase"]),
+                    player_count=int(r["player_count"]),
+                    entry_count=int(r["entry_count"]),
+                    current_round=int(r["current_round"]),
+                    total_rounds=total_rounds,
+                    owner_display_name=r["owner_display_name"],
+                    active_connections=(
+                        realtime_service.count_room_subscribers(r["id"])
+                        if realtime_service is not None
+                        else 0
+                    ),
+                    created_at=r["created_at"],
+                    updated_at=r["updated_at"],
+                )
+            )
+
+        active_total = (
+            realtime_service.count_total_subscribers() if realtime_service is not None else 0
+        )
+        return AdminRoomsResponse(
+            total_rooms=total_rooms,
+            active_sse_connections=active_total,
+            rooms=items,
+        )
 
     def _require_admin(self, actor: UserProfile) -> None:
         if actor.role != "admin":

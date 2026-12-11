@@ -254,6 +254,7 @@ export interface AdminUserItem {
   isPrimaryAdmin: boolean;
   hasLoggedIn: boolean;
   roomsCreatedCount: number;
+  activeSessionsCount: number;
   createdAt: number;
   lastLoginAt: number | null;
 }
@@ -261,4 +262,29 @@ export interface AdminUserItem {
 export interface AdminUsersResponse {
   roles: RoleInfo[];
   users: AdminUserItem[];
+}
+
+export interface AdminRevokeSessionsResponse {
+  revokedCount: number;
+  roles: RoleInfo[];
+  users: AdminUserItem[];
+}
+
+export interface AdminRoomItem {
+  code: string;
+  phase: RoomPhase;
+  playerCount: number;
+  entryCount: number;
+  currentRound: number;
+  totalRounds: number;
+  ownerDisplayName: string | null;
+  activeConnections: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface AdminRoomsResponse {
+  totalRooms: number;
+  activeSseConnections: number;
+  rooms: AdminRoomItem[];
 }

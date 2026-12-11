@@ -16,15 +16,18 @@ export function JoinRoomPage({ code, onJoined }: JoinRoomPageProps) {
   const { user } = useAuth();
   const [info, setInfo] = useState<PublicRoomInfo | null>(null);
   const [notFound, setNotFound] = useState(false);
-  const [displayName, setDisplayName] = useState(() => user?.displayName || getPreferredDisplayName());
+  const [displayName, setDisplayName] = useState(
+    () => user?.displayName || getPreferredDisplayName(),
+  );
+  const [hasEditedName, setHasEditedName] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    if (user?.displayName && !displayName.trim()) {
+    if (user?.displayName && !hasEditedName) {
       setDisplayName(user.displayName);
     }
-  }, [user, displayName]);
+  }, [user, hasEditedName]);
 
   useEffect(() => {
     let active = true;
@@ -112,7 +115,10 @@ export function JoinRoomPage({ code, onJoined }: JoinRoomPageProps) {
             value={displayName}
             maxLength={40}
             placeholder={t('home.namePlaceholder')}
-            onChange={(e) => setDisplayName(e.target.value)}
+            onChange={(e) => {
+              setHasEditedName(true);
+              setDisplayName(e.target.value);
+            }}
             autoFocus
           />
           {error ? (

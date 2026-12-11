@@ -1,3 +1,4 @@
+import mimetypes
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -93,6 +94,7 @@ def create_app(
 
 
 def _mount_spa(app: FastAPI, static_dir: Path) -> None:
+    mimetypes.add_type("application/manifest+json", ".webmanifest")
     assets_dir = static_dir / "assets"
     if assets_dir.is_dir():
         app.mount("/assets", StaticFiles(directory=assets_dir), name="assets")

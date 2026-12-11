@@ -341,6 +341,7 @@ class AdminUserItem(CamelModel):
     is_primary_admin: bool
     has_logged_in: bool
     rooms_created_count: int = 0
+    active_sessions_count: int = 0
     created_at: int
     last_login_at: int | None = None
 
@@ -348,6 +349,31 @@ class AdminUserItem(CamelModel):
 class AdminUsersResponse(CamelModel):
     roles: list[RoleInfo]
     users: list[AdminUserItem]
+
+
+class AdminRevokeSessionsResponse(CamelModel):
+    revoked_count: int
+    roles: list[RoleInfo]
+    users: list[AdminUserItem]
+
+
+class AdminRoomItem(CamelModel):
+    code: str
+    phase: RoomPhase
+    player_count: int
+    entry_count: int
+    current_round: int
+    total_rounds: int
+    owner_display_name: str | None = None
+    active_connections: int = 0
+    created_at: int
+    updated_at: int
+
+
+class AdminRoomsResponse(CamelModel):
+    total_rooms: int
+    active_sse_connections: int
+    rooms: list[AdminRoomItem]
 
 
 class UpdateUserRoleRequest(CamelModel):
